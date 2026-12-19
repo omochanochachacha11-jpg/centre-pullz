@@ -37,8 +37,23 @@ still embeds the ~5 most recent IDs.
 
 ## 2. Fetch each post
 
+**As of 2026-12-19 the syndication endpoint below answers 403 to every
+request** — don't build on it. The archived snapshot (next paragraphs) is
+enough on its own: it is X API v2 JSON carrying `data.created_at`,
+`data.author_id` (Merry☆An is `922940351316291584`), `data.id` (compare to the
+requested id to drop retweets), `data.note_tweet.text` (full body) and
+`includes.media[].url` (the annotated COG photo for `diagramUrl`). Parse it with
+a JSON parser rather than the regex below.
+
+**Wayback throttles hard per IP.** Ten parallel workers got ~34 replays/min for
+two minutes, then every request hung until the workers were stopped for ~90s.
+Three workers with a 4s pause per request ran steadily but only at ~4–8/min, so
+budget roughly an hour per 300 candidates and screen the newest window first.
+Use a short (~25s) timeout and treat a hang as throttling (back off ~30s), not
+as a dead capture.
+
 `curl "https://cdn.syndication.twimg.com/tweet-result?id={ID}&token=x"` (no
-auth) gives `created_at` (UTC — add 9h for JST `publishedAt`), `text`, and
+auth) gave `created_at` (UTC — add 9h for JST `publishedAt`), `text`, and
 `mediaDetails[].media_url_https` (the annotated COG photo).
 
 **This endpoint truncates long posts.** The response carries a `note_tweet`
@@ -97,6 +112,14 @@ truncation; its absence proves nothing.
 a trailing `…`, but it caps its *own* render at roughly 200 characters of body,
 so a trailing `…` there proves nothing either. Likewise `"note_tweet" in
 response` is not a truncation signal: it is usually just `{"entities":{...}}`.
+
+In the archived JSON, a trailing `https://t.co/…` in `data.text` is **not** a
+truncation sign by itself — short posts end with their photo link too. The
+rule is: if `data.note_tweet.text` exists, the post is long and that field is
+the full body; if `note_tweet` has no `text` (just `{"entities":{}}`), the post
+is short and `data.text` is already complete (`display_text_range` ends right
+before the photo link). Seen 2026-12-19 on `2131335321233297776` (SF6 リュウ)
+and `2127247237877318069` (けいおん！ 中野梓), both complete short posts.
 
 If a post is still truncated and has no snapshot yet (i.e. posted in the last
 day or two), **skip it** — the next run will pick it up. Dedupe is by
@@ -222,9 +245,10 @@ Brand → maker, confirmed so far:
   BoC'z, BLOOD OF SAIYANS, ダンガンロンパ１・２ Reload,
   HUNTING ARCHIVES, フィグライフ, BANPRESTO EVOLVE, -Relax time-, Glasscape,
   Holiday Memories, Memorable Saga, 忍界造形列伝, ソフビフィギュア,
-  俺たちのフィギュア, ～五影集結…!!～
+  俺たちのフィギュア, ～五影集結…!!～, Portrelic, and Dragon Ball / JoJo
+  goods prizes (ティッシュケース, 超神水入れセット, コンティニュー矢印ライト)
 - **Sega** — Luminasta, XStellar, Yumemirize, FIGURIZMα, XrossLink, XrossLinkMAX,
-  ハイプレミアムフィギュア, ちょこのせ, テルマエ・湯～とぴあ
+  ハイプレミアムフィギュア, ちょこのせ, テルマエ・湯～とぴあ, GigantiX
 - **Taito** — Aqua Float Girls, Desktop Cute, Coreful, AMP+, T-most, Ravitier,
   MOFLOCK
 - **System Service** — Vivit, One-Seventh Carat, BRILLIANT
